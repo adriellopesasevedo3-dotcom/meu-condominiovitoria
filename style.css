@@ -1,0 +1,23 @@
+:root{--ink:#14202b;--paper:#eef1f4;--line:#cfd7de;--main:#1d4e6b;--soft:#e3edf3;--bad:#b3261e;--badbg:#fdeceb;--ok:#1e6b3a;--okbg:#e2f3e8}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink)}
+header{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.7rem 1rem;background:var(--main);color:#fff}
+header h1{font-size:1.15rem;margin:0}header span{font-size:.85rem;margin-right:.5rem}
+main{max-width:640px;margin:0 auto;padding:1rem}
+h2{font-size:1.1rem;margin:1.4rem 0 .5rem}h3{font-size:.95rem;margin:.8rem 0 .2rem}
+label{display:block;margin:.65rem 0;font-size:.92rem;font-weight:600}
+input,select{display:block;width:100%;min-height:48px;padding:.6rem .7rem;margin-top:.25rem;font:inherit;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+button{min-height:44px;padding:.6rem 1rem;font:inherit;font-weight:600;border:0;border-radius:8px;background:var(--main);color:#fff;cursor:pointer}
+form>button{width:100%;margin-top:.8rem;min-height:52px}
+button.sec{background:#fff;color:var(--main);min-height:36px;padding:.3rem .8rem}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.chk{display:flex;gap:.6rem;align-items:center}.chk input{width:24px;min-height:24px;margin:0}
+.alerta{background:var(--badbg);border:2px solid var(--bad);color:#5c0f0a;padding:.7rem .9rem;border-radius:8px;margin:.5rem 0}
+#msg{margin:0;padding:.7rem 1rem;font-weight:600}.ok{background:var(--okbg);color:var(--ok)}.bad{background:var(--badbg);color:var(--bad)}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;justify-content:space-between;align-items:center;gap:.6rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:.4rem 0}
+small{display:block;color:#53636f;font-weight:400}
+li.novo{border-left:6px solid var(--main);font-weight:600}li.fim{opacity:.6}
+.lib{display:block;width:100%;text-align:left;background:var(--soft);color:var(--ink);border:1px solid var(--main);margin:.3rem 0}
+.vazio{color:#53636f}

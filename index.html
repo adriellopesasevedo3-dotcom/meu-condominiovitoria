@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portaria</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Portaria</h1><div><span id="quem"></span><button id="sair" class="sec" hidden>Sair</button></div></header>
+<p id="msg" hidden></p>
+<main>
+<section id="login" hidden>
+  <h2>Entrar</h2>
+  <form id="form-login">
+    <label>E-mail <input id="email" type="email" required autocomplete="username"></label>
+    <label>Senha <input id="senha" type="password" required autocomplete="current-password"></label>
+    <button>Entrar</button>
+  </form>
+</section>
+<section id="erro" hidden><h2>Acesso indisponível</h2><p id="erro-txt"></p></section>
+
+<section id="porteiro" hidden>
+  <h2>Registrar entrada</h2>
+  <div id="p-alerta" class="alerta" hidden></div>
+  <form id="form-entrada">
+    <label>Unidade <select id="p-unidade"></select></label>
+    <div id="p-lib"></div>
+    <label>Tipo
+      <select id="p-tipo">
+        <option value="visitante">Visitante</option><option value="app_entrega">App / entrega</option>
+        <option value="morador">Morador</option><option value="prestador">Prestador</option>
+        <option value="concessionaria">Concessionária</option><option value="outros">Outros</option>
+      </select></label>
+    <label>Nome <input id="p-nome" autocomplete="off"></label>
+    <div class="duo">
+      <label>Veículo <select id="p-veiculo"><option value="carro">Carro</option><option value="moto">Moto</option><option value="caminhao">Caminhão</option><option value="outros">Outros</option></select></label>
+      <label>Placa <input id="p-placa" maxlength="8" autocomplete="off"></label>
+    </div>
+    <label>Observação <input id="p-obs" autocomplete="off"></label>
+    <button>Registrar entrada</button>
+  </form>
+  <h2>Registros de hoje</h2>
+  <ul id="lista"></ul>
+</section>
+
+<section id="morador" hidden>
+  <h2>Nova liberação</h2>
+  <form id="form-lib">
+    <label>Unidade <select id="m-unidade"></select></label>
+    <label>Tipo
+      <select id="m-tipo">
+        <option value="visitante">Visitante</option><option value="prestador">Prestador de serviço</option>
+        <option value="entrega">Entrega</option><option value="mudanca">Mudança</option><option value="outros">Outros</option>
+      </select></label>
+    <label>Nome de quem vai chegar <input id="m-nome" required autocomplete="off"></label>
+    <label>Placa do veículo (se houver) <input id="m-placa" maxlength="8" autocomplete="off"></label>
+    <div class="duo">
+      <label>Primeiro dia <input id="m-de" type="date" required></label>
+      <label>Último dia <input id="m-ate" type="date" required></label>
+    </div>
+    <label class="chk"><input id="m-unico" type="checkbox" checked> Vale para uma única entrada</label>
+    <label>Observação <input id="m-obs" autocomplete="off"></label>
+    <button>Salvar liberação</button>
+  </form>
+  <h2>Avisos</h2><ul id="notifs"></ul>
+  <h2>Minhas liberações</h2><ul id="libs"></ul>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
