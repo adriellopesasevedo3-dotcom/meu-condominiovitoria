@@ -47,7 +47,7 @@ $("form-login").onsubmit = async (e) => {
   if (error) return msg("E-mail ou senha incorretos.");
   $("senha").value = ""; iniciar();
 };
-$("sair").onclick = async () => { uid = null; clearInterval(timer); if (canal) { sb.removeChannel(canal); canal = null; } vistas.clear(); pendentes = []; $("popup").hidden = true; atualizarTitulo(0); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
+$("sair").onclick = async () => { uid = null; pararAlarme(); clearInterval(timer); if (canal) { sb.removeChannel(canal); canal = null; } vistas.clear(); pendentes = []; $("popup").hidden = true; atualizarTitulo(0); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
 
 /* ---------- PORTEIRO ---------- */
 async function telaPorteiro() {
@@ -184,10 +184,10 @@ function rotuloSom() { $("som").textContent = somLigado ? "🔔 Som ligado (toqu
 function tocar() {
   if (!somLigado || !ctx) return;
   if (ctx.state === "suspended") ctx.resume();
-  [[880, 0], [1175, 0.2], [880, 0.4]].forEach(([f, t]) => {
+  [[880, 0], [1175, 0.2], [880, 0.4], [1175, 0.6], [1319, 0.8]].forEach(([f, t]) => {
     const o = ctx.createOscillator(), g = ctx.createGain(), i = ctx.currentTime + t;
     o.type = "sine"; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, i); g.gain.exponentialRampToValueAtTime(0.35, i + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, i + 0.17);
+    g.gain.setValueAtTime(0.0001, i); g.gain.exponentialRampToValueAtTime(0.5, i + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, i + 0.17);
     o.connect(g); g.connect(ctx.destination); o.start(i); o.stop(i + 0.19);
   });
 }
@@ -202,16 +202,25 @@ function atualizarTitulo(n) {
   clearInterval(piscar); document.title = n ? `(${n}) Portaria` : "Portaria";
   if (n) { let alt = false; piscar = setInterval(() => { alt = !alt; document.title = alt ? "🔔 Nova chegada!" : `(${n}) Portaria`; }, 1200); }
 }
+const ALARME_SEGUNDOS = 60; // por quanto tempo o som e a vibração se repetem (até o morador tocar em Ok)
+let alarme = null;
+function vibrar() { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400, 150, 800]); }
+function pararAlarme() { clearInterval(alarme); alarme = null; if (navigator.vibrate) navigator.vibrate(0); }
+function dispararAlarme() {
+  pararAlarme(); tocar(); vibrar();
+  let n = 1;
+  alarme = setInterval(() => { if (++n > ALARME_SEGUNDOS / 4) return pararAlarme(); tocar(); vibrar(); }, 4000);
+}
 function anunciar(novas) {
   pendentes = pendentes.concat(novas);
   const n = pendentes[pendentes.length - 1];
   $("popup-titulo").textContent = n.titulo;
   $("popup-msg").textContent = (n.mensagem || "") + (pendentes.length > 1 ? " (+" + (pendentes.length - 1) + " aviso(s) novo(s))" : "");
   $("popup").hidden = false; $("popup-ok").focus();
-  tocar();
-  if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]);
+  dispararAlarme();
 }
 $("popup-ok").onclick = async () => {
+  pararAlarme();
   const ids = pendentes.map((n) => n.id); pendentes = []; $("popup").hidden = true;
   await sb.from("notificacoes").update({ lida: true }).in("id", ids);
   listarNotif();
