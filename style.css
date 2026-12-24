@@ -21,3 +21,11 @@ small{display:block;color:#53636f;font-weight:400}
 li.novo{border-left:6px solid var(--main);font-weight:600}li.fim{opacity:.6}
 .lib{display:block;width:100%;text-align:left;background:var(--soft);color:var(--ink);border:1px solid var(--main);margin:.3rem 0}
 .vazio{color:#53636f}
+#som{margin:.2rem 0 .4rem}
+.popup{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(20,32,43,.75)}
+.caixa{width:100%;max-width:420px;background:#fff;border-top:8px solid #f2a900;border-radius:12px;padding:1.4rem;text-align:center;animation:pulsar 1.2s ease-in-out infinite}
+.caixa h2{margin:0 0 .5rem;font-size:1.3rem}
+.caixa p{margin:0 0 1.1rem;font-size:1.05rem}
+.caixa button{width:100%;min-height:52px}
+@keyframes pulsar{50%{transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.caixa{animation:none}}

@@ -13,7 +13,7 @@ if (!C || C.SUPABASE_URL.startsWith("COLE")) {
   throw new Error("config.js não preenchido");
 }
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-let perfil = null, liberacaoId = null, timer = null, uid = null;
+let perfil = null, liberacaoId = null, timer = null, uid = null, canal = null;
 
 function msg(t, ok = false) {
   const m = $("msg"); m.textContent = t; m.className = ok ? "ok" : "bad"; m.hidden = !t;
@@ -47,7 +47,7 @@ $("form-login").onsubmit = async (e) => {
   if (error) return msg("E-mail ou senha incorretos.");
   $("senha").value = ""; iniciar();
 };
-$("sair").onclick = async () => { uid = null; clearInterval(timer); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
+$("sair").onclick = async () => { uid = null; clearInterval(timer); if (canal) { sb.removeChannel(canal); canal = null; } vistas.clear(); pendentes = []; $("popup").hidden = true; atualizarTitulo(0); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
 
 /* ---------- PORTEIRO ---------- */
 async function telaPorteiro() {
@@ -135,6 +135,10 @@ async function telaMorador() {
   if (!data?.length) msg("Seu usuário ainda não está vinculado a uma unidade. Fale com a administração.");
   await Promise.all([listarLiberacoes(), listarNotif()]);
   clearInterval(timer); timer = setInterval(listarNotif, 30000);
+  if (canal) sb.removeChannel(canal);
+  canal = sb.channel("avisos-" + uid)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "notificacoes", filter: "usuario_id=eq." + uid }, () => listarNotif())
+    .subscribe();
 }
 
 $("form-lib").onsubmit = async (e) => {
@@ -168,11 +172,60 @@ $("libs").onclick = async (e) => {
   listarLiberacoes();
 };
 
+/* ---------- ALERTAS DO MORADOR (pop-up, som, vibração, título) ---------- */
+let ctx = null, somLigado = false, pendentes = [], piscar = null;
+const vistas = new Set();
+try { somLigado = localStorage.getItem("somLigado") === "1"; } catch (e) {}
+function iniciarAudio() {
+  try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); } catch (e) {}
+}
+document.addEventListener("pointerdown", () => { if (somLigado) iniciarAudio(); }, { once: true });
+function rotuloSom() { $("som").textContent = somLigado ? "🔔 Som ligado (toque para desligar)" : "🔕 Ativar alertas sonoros"; }
+function tocar() {
+  if (!somLigado || !ctx) return;
+  if (ctx.state === "suspended") ctx.resume();
+  [[880, 0], [1175, 0.2], [880, 0.4]].forEach(([f, t]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), i = ctx.currentTime + t;
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, i); g.gain.exponentialRampToValueAtTime(0.35, i + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, i + 0.17);
+    o.connect(g); g.connect(ctx.destination); o.start(i); o.stop(i + 0.19);
+  });
+}
+$("som").onclick = () => {
+  somLigado = !somLigado;
+  try { localStorage.setItem("somLigado", somLigado ? "1" : "0"); } catch (e) {}
+  if (somLigado) { iniciarAudio(); tocar(); }
+  rotuloSom();
+};
+rotuloSom();
+function atualizarTitulo(n) {
+  clearInterval(piscar); document.title = n ? `(${n}) Portaria` : "Portaria";
+  if (n) { let alt = false; piscar = setInterval(() => { alt = !alt; document.title = alt ? "🔔 Nova chegada!" : `(${n}) Portaria`; }, 1200); }
+}
+function anunciar(novas) {
+  pendentes = pendentes.concat(novas);
+  const n = pendentes[pendentes.length - 1];
+  $("popup-titulo").textContent = n.titulo;
+  $("popup-msg").textContent = (n.mensagem || "") + (pendentes.length > 1 ? " (+" + (pendentes.length - 1) + " aviso(s) novo(s))" : "");
+  $("popup").hidden = false; $("popup-ok").focus();
+  tocar();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 300]);
+}
+$("popup-ok").onclick = async () => {
+  const ids = pendentes.map((n) => n.id); pendentes = []; $("popup").hidden = true;
+  await sb.from("notificacoes").update({ lida: true }).in("id", ids);
+  listarNotif();
+};
+
 async function listarNotif() {
   const { data, error } = await sb.from("notificacoes").select("id,titulo,mensagem,lida,criada_em").order("criada_em", { ascending: false }).limit(15);
   if (error) return msg("Erro ao ler os avisos: " + error.message);
   $("notifs").innerHTML = data?.length ? data.map((n) =>
     `<li class="${n.lida ? "" : "novo"}"><div>${esc(n.titulo)}<small>${esc(n.mensagem)} · ${fmt(n.criada_em)}</small></div>${n.lida ? "" : `<button class="sec" data-lida="${n.id}">Ok</button>`}</li>`).join("") : '<li class="vazio">Nenhum aviso por enquanto.</li>';
+  const naoLidas = (data || []).filter((n) => !n.lida), novas = naoLidas.filter((n) => !vistas.has(n.id));
+  atualizarTitulo(naoLidas.length);
+  novas.forEach((n) => vistas.add(n.id));
+  if (novas.length) anunciar(novas);
 }
 $("notifs").onclick = async (e) => {
   const b = e.target.closest("[data-lida]"); if (!b) return;

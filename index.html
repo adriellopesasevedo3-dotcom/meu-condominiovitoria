@@ -63,10 +63,19 @@
     <label>Observação <input id="m-obs" autocomplete="off"></label>
     <button>Salvar liberação</button>
   </form>
-  <h2>Avisos</h2><ul id="notifs"></ul>
+  <h2>Avisos</h2>
+  <button id="som" type="button" class="sec"></button>
+  <ul id="notifs"></ul>
   <h2>Minhas liberações</h2><ul id="libs"></ul>
 </section>
 </main>
+<div id="popup" class="popup" hidden>
+  <div class="caixa" role="alertdialog" aria-modal="true" aria-labelledby="popup-titulo">
+    <h2 id="popup-titulo"></h2>
+    <p id="popup-msg"></p>
+    <button id="popup-ok" type="button">Ok, entendi</button>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
