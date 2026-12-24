@@ -13,7 +13,7 @@ if (!C || C.SUPABASE_URL.startsWith("COLE")) {
   throw new Error("config.js não preenchido");
 }
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-let perfil = null, liberacaoId = null, timer = null;
+let perfil = null, liberacaoId = null, timer = null, uid = null;
 
 function msg(t, ok = false) {
   const m = $("msg"); m.textContent = t; m.className = ok ? "ok" : "bad"; m.hidden = !t;
@@ -27,12 +27,17 @@ function show(id) {
 async function iniciar() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return show("login");
+  uid = session.user.id;
   const { data, error } = await sb.from("perfis").select("nome,papel,ativo").eq("id", session.user.id).maybeSingle();
-  if (error || !data || !data.ativo) {
+  if (error) {
+    $("erro-txt").textContent = "Não foi possível ler o seu perfil (" + (error.code || "sem código") + "): " + error.message;
+    return show("erro");
+  }
+  if (!data || !data.ativo) {
     $("erro-txt").textContent = "Seu usuário ainda não foi liberado pela administração do condomínio.";
     return show("erro");
   }
-  perfil = data; $("quem").textContent = data.nome;
+  perfil = data; $("quem").textContent = data.nome + " (" + data.papel + ")";
   if (data.papel === "morador") await telaMorador(); else await telaPorteiro();
 }
 
@@ -42,12 +47,13 @@ $("form-login").onsubmit = async (e) => {
   if (error) return msg("E-mail ou senha incorretos.");
   $("senha").value = ""; iniciar();
 };
-$("sair").onclick = async () => { clearInterval(timer); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
+$("sair").onclick = async () => { uid = null; clearInterval(timer); await sb.auth.signOut(); $("quem").textContent = ""; show("login"); };
 
 /* ---------- PORTEIRO ---------- */
 async function telaPorteiro() {
   show("porteiro");
-  const { data } = await sb.from("unidades").select("id,bloco,apartamento").eq("ativa", true).order("bloco").order("apartamento");
+  const { data, error } = await sb.from("unidades").select("id,bloco,apartamento").eq("ativa", true).order("bloco").order("apartamento");
+  if (error) msg("Erro ao ler as unidades: " + error.message);
   $("p-unidade").innerHTML = '<option value="">Escolha a unidade</option>' + (data || []).map((u) => `<option value="${u.id}">${esc(u.bloco)}-${esc(u.apartamento)}</option>`).join("");
   await listarHoje();
 }
@@ -60,6 +66,8 @@ $("p-unidade").onchange = async () => {
     sb.from("ocorrencias").select("tipo,descricao").eq("unidade_id", id).eq("ativa", true),
     sb.from("liberacoes_vigentes").select("id,nome_visitante,tipo,placa,valida_ate").eq("unidade_id", id)
   ]);
+  if (oc.error) msg("Erro ao ler as ocorrências: " + oc.error.message);
+  if (lib.error) msg("Erro ao ler as liberações: " + lib.error.message);
   if (oc.data?.length) {
     $("p-alerta").hidden = false;
     $("p-alerta").innerHTML = "<strong>Atenção nesta unidade</strong>" + oc.data.map((o) => `<div>${esc(TIPO_OC[o.tipo] || o.tipo)}${o.descricao ? ": " + esc(o.descricao) : ""}</div>`).join("");
@@ -80,6 +88,10 @@ $("p-lib").onclick = (e) => {
 
 $("form-entrada").onsubmit = async (e) => {
   e.preventDefault();
+  const temLib = !!$("p-lib").querySelector(".lib"), usouLib = !!liberacaoId;
+  const aviso = () => (temLib && !usouLib)
+    ? msg("Entrada registrada SEM escolher a liberação: o morador não será avisado.")
+    : msg(usouLib ? "Entrada registrada. O morador foi avisado." : "Entrada registrada.", true);
   const { data, error } = await sb.from("registros_entrada").insert({
     unidade_id: $("p-unidade").value || null, tipo: $("p-tipo").value,
     nome: $("p-nome").value.trim() || null, observacao: $("p-obs").value.trim() || null, liberacao_id: liberacaoId
@@ -89,8 +101,8 @@ $("form-entrada").onsubmit = async (e) => {
   if (placa) {
     const r = await sb.from("veiculos_registro").insert({ registro_id: data.id, tipo_veiculo: $("p-veiculo").value, placa });
     if (r.error) msg("Entrada salva, mas a placa não: " + r.error.message);
-    else msg("Entrada registrada.", true);
-  } else msg("Entrada registrada.", true);
+    else aviso();
+  } else aviso();
   e.target.reset(); liberacaoId = null; $("p-lib").innerHTML = ""; $("p-alerta").hidden = true;
   listarHoje();
 };
@@ -142,11 +154,11 @@ $("form-lib").onsubmit = async (e) => {
 };
 
 async function listarLiberacoes() {
-  const { data, error } = await sb.from("liberacoes").select("id,nome_visitante,tipo,valida_de,valida_ate,status,unidades(bloco,apartamento)").order("criada_em", { ascending: false }).limit(30);
+  const { data, error } = await sb.from("liberacoes").select("id,nome_visitante,tipo,valida_de,valida_ate,status,uso_unico,unidades(bloco,apartamento),registros_entrada(id,cancelado,entrada_em)").order("criada_em", { ascending: false }).limit(30);
   if (error) return msg("Erro ao carregar as liberações: " + error.message);
   $("libs").innerHTML = data.length ? data.map((l) => {
-    const venceu = new Date(l.valida_ate) < new Date(), ativa = l.status === "ativa" && !venceu;
-    return `<li class="${ativa ? "" : "fim"}"><div>${esc(l.nome_visitante)} · ${esc(TIPO_LIB[l.tipo])}<small>${esc(l.unidades?.bloco)}-${esc(l.unidades?.apartamento)} · ${fmt(l.valida_de)} até ${fmt(l.valida_ate)} · ${l.status === "cancelada" ? "cancelada" : venceu ? "vencida" : "ativa"}</small></div>${ativa ? `<button class="sec" data-cancelar="${l.id}">Cancelar</button>` : ""}</li>`;
+    const entradas = (l.registros_entrada || []).filter((x) => !x.cancelado), usada = l.uso_unico && entradas.length > 0, venceu = new Date(l.valida_ate) < new Date(), ativa = l.status === "ativa" && !venceu && !usada;
+    return `<li class="${ativa ? "" : "fim"}"><div>${esc(l.nome_visitante)} · ${esc(TIPO_LIB[l.tipo])}<small>${esc(l.unidades?.bloco)}-${esc(l.unidades?.apartamento)} · ${fmt(l.valida_de)} até ${fmt(l.valida_ate)} · ${l.status === "cancelada" ? "cancelada" : entradas.length ? "chegou " + fmt(entradas[0].entrada_em) : venceu ? "vencida" : "ativa"}</small></div>${ativa ? `<button class="sec" data-cancelar="${l.id}">Cancelar</button>` : ""}</li>`;
   }).join("") : '<li class="vazio">Você ainda não criou liberações.</li>';
 }
 $("libs").onclick = async (e) => {
@@ -157,7 +169,8 @@ $("libs").onclick = async (e) => {
 };
 
 async function listarNotif() {
-  const { data } = await sb.from("notificacoes").select("id,titulo,mensagem,lida,criada_em").order("criada_em", { ascending: false }).limit(15);
+  const { data, error } = await sb.from("notificacoes").select("id,titulo,mensagem,lida,criada_em").order("criada_em", { ascending: false }).limit(15);
+  if (error) return msg("Erro ao ler os avisos: " + error.message);
   $("notifs").innerHTML = data?.length ? data.map((n) =>
     `<li class="${n.lida ? "" : "novo"}"><div>${esc(n.titulo)}<small>${esc(n.mensagem)} · ${fmt(n.criada_em)}</small></div>${n.lida ? "" : `<button class="sec" data-lida="${n.id}">Ok</button>`}</li>`).join("") : '<li class="vazio">Nenhum aviso por enquanto.</li>';
 }
@@ -166,5 +179,11 @@ $("notifs").onclick = async (e) => {
   await sb.from("notificacoes").update({ lida: true }).eq("id", b.dataset.lida);
   listarNotif();
 };
+
+// Se outra aba entrar com outro usuário, esta aba recarrega, para não usar a sessão errada.
+sb.auth.onAuthStateChange((evento, sessao) => {
+  if (!uid) return;
+  if (evento === "SIGNED_OUT" || (sessao && sessao.user.id !== uid)) location.reload();
+});
 
 iniciar();
